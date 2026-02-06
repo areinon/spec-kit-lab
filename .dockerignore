@@ -1,0 +1,33 @@
+# Docker ignore for DiceEngine project
+# Ignore node_modules, logs, env files, build artifacts, and git
+node_modules
+bin/
+obj/
+dist/
+build/
+*.log
+.env
+.env.*
+.DS_Store
+.git
+**/.git
+Dockerfile*
+.dockerignore
+coverage/
+*.pid
+*.seed
+
+# Visual Studio & .NET
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider
+.idea/
+
+# Temporary files
+*.tmp
+*.swp
+*~

@@ -1,0 +1,314 @@
+openapi: 3.0.1
+info:
+  title: Dice Engine API
+  description: REST API for rolling dice with RPG notation support
+  version: 1.0.0
+  contact:
+    name: Dice Engine Team
+    url: https://github.com/ENESFERA/spec-kit-lab
+
+servers:
+  - url: http://localhost:5000/api
+    description: Local development server
+  - url: https://api.example.com/api
+    description: Production server
+
+paths:
+  /rolls:
+    post:
+      summary: Roll dice with expression
+      description: |
+        Parse and execute a dice expression in standard RPG notation and return results.
+
+        Supported notation:
+        - Standard: `2d6`, `1d20`, `3d8`
+        - With modifiers: `2d6+5`, `1d20-2`, `1d4+1d6+3`
+        - With options: Add `?modifier=advantage` for advantage rolls
+      operationId: createRoll
+      requestBody:
+        description: Dice expression and roll options
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RollRequest"
+            examples:
+              normalRoll:
+                value:
+                  expression: "1d20"
+                  modifier: "Normal"
+              complexRoll:
+                value:
+                  expression: "2d6+5"
+                  modifier: "Normal"
+              advantageRoll:
+                value:
+                  expression: "3d8"
+                  modifier: "Advantage"
+      responses:
+        201:
+          description: Roll successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RollResponse"
+              examples:
+                normalResult:
+                  value:
+                    id: "550e8400-e29b-41d4-a716-446655440000"
+                    expression: "1d20"
+                    individualRolls: [17]
+                    total: 17
+                    modifier: "Normal"
+                    effectiveResult: null
+                    alternateRolls: null
+                    createdAt: "2026-02-06T12:00:00Z"
+                    message: "Rolled 1d20 = 17"
+                advantageResult:
+                  value:
+                    id: "550e8400-e29b-41d4-a716-446655440001"
+                    expression: "2d6"
+                    individualRolls: [5, 3]
+                    total: 8
+                    modifier: "Advantage"
+                    effectiveResult: 11
+                    alternateRolls: [6, 5]
+                    createdAt: "2026-02-06T12:00:01Z"
+                    message: "Advantage: rolled 8 and 11, keeping 11"
+        400:
+          description: Invalid request format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "https://api.diceengine.local/problems/invalid-request"
+                title: "Invalid Request"
+                status: 400
+                detail: "Request body is not valid JSON"
+        422:
+          description: Invalid dice expression
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              examples:
+                invalidExpression:
+                  value:
+                    type: "https://api.diceengine.local/problems/invalid-expression"
+                    title: "Invalid Dice Expression"
+                    status: 422
+                    detail: "Expression '0d6' is invalid: dice count must be >= 1"
+                zeroDice:
+                  value:
+                    type: "https://api.diceengine.local/problems/invalid-expression"
+                    title: "Invalid Dice Expression"
+                    status: 422
+                    detail: "Expression '1d0' is invalid: die size must be >= 2"
+        500:
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "https://api.diceengine.local/problems/server-error"
+                title: "Internal Server Error"
+                status: 500
+                detail: "An unexpected error occurred"
+
+  /rolls/{id}:
+    get:
+      summary: Retrieve a roll result by ID
+      description: Get the details of a previously executed roll
+      operationId: getRoll
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Roll result ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        200:
+          description: Roll found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RollResponse"
+        404:
+          description: Roll not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+              example:
+                type: "https://api.diceengine.local/problems/not-found"
+                title: "Not Found"
+                status: 404
+                detail: "Roll with ID 550e8400-e29b-41d4-a716-446655440000 not found"
+        500:
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+  /rolls/history:
+    get:
+      summary: List recent rolls
+      description: Retrieve a paginated list of recent roll results
+      operationId: listRolls
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of results (default 20, max 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          description: Number of results to skip (for pagination)
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        200:
+          description: List of rolls
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RollListResponse"
+        500:
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+
+components:
+  schemas:
+    RollRequest:
+      type: object
+      required:
+        - expression
+      properties:
+        expression:
+          type: string
+          pattern: '^(\d+)d(\d+)((?:[+\-]\d+)*)$'
+          example: "2d6+5"
+          description: |
+            Dice expression in standard RPG notation.
+            Format: NdM±modifier, e.g., 1d20, 2d6+5, 3d8-2
+            - N: number of dice (1-100)
+            - M: sides per die (2-1000)
+            - modifiers: zero or more +/- adjustments
+        modifier:
+          type: string
+          enum:
+            - Normal
+            - Advantage
+            - Disadvantage
+          default: Normal
+          description: Roll mode (Normal = single roll, Advantage/Disadvantage = roll twice)
+
+    RollResponse:
+      type: object
+      required:
+        - id
+        - expression
+        - individualRolls
+        - total
+        - modifier
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique roll result ID
+        expression:
+          type: string
+          example: "2d6+5"
+          description: The dice expression that was rolled
+        individualRolls:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          example: [3, 5]
+          description: Individual result from each die rolled
+        total:
+          type: integer
+          example: 13
+          description: Sum of all rolls and modifiers
+        modifier:
+          type: string
+          enum:
+            - Normal
+            - Advantage
+            - Disadvantage
+          description: Roll mode used
+        effectiveResult:
+          type: integer
+          nullable: true
+          example: 11
+          description: For Advantage/Disadvantage, the selected result value
+        alternateRolls:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          example: [6, 5]
+          description: For Advantage/Disadvantage, the result from the second roll
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-02-06T12:00:00Z"
+          description: Timestamp when roll was executed
+        message:
+          type: string
+          example: "Rolled 2d6+5 = 13"
+          description: Human-readable summary of the roll
+
+    RollListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RollResponse"
+        total:
+          type: integer
+          description: Total number of rolls in history
+        limit:
+          type: integer
+          description: Requested page limit
+        offset:
+          type: integer
+          description: Current offset
+
+    ProblemDetails:
+      type: object
+      description: RFC 7807 Problem Details
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Problem type identifier URI
+        title:
+          type: string
+          description: Human-readable problem title
+        status:
+          type: integer
+          description: HTTP status code
+        detail:
+          type: string
+          description: Human-readable details about the problem
+        instance:
+          type: string
+          format: uri
+          description: The request path that caused the error
