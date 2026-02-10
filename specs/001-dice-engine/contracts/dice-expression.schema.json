@@ -1,0 +1,150 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DiceExpression",
+  "description": "Parsed representation of a dice rolling expression",
+  "type": "object",
+  "required": ["id", "originalExpression", "diceComponents", "createdAt"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier for this expression"
+    },
+    "originalExpression": {
+      "type": "string",
+      "pattern": "^(\\d+)d(\\d+)((?:[+\\-]\\d+)*)$",
+      "minLength": 3,
+      "maxLength": 100,
+      "description": "Original user input (e.g., '2d6+5')",
+      "examples": ["1d20", "2d6+5", "3d8-2"]
+    },
+    "diceComponents": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "description": "Parsed components of the expression",
+      "items": {
+        "$ref": "#/definitions/DiceComponent"
+      }
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this expression was parsed"
+    }
+  },
+  "definitions": {
+    "DiceComponent": {
+      "type": "object",
+      "description": "Single component of a dice expression (either a dice roll or a modifier)",
+      "oneOf": [
+        {
+          "$ref": "#/definitions/DiceRollComponent"
+        },
+        {
+          "$ref": "#/definitions/ModifierComponent"
+        }
+      ]
+    },
+    "DiceRollComponent": {
+      "type": "object",
+      "required": ["type", "diceCount", "dieSides"],
+      "properties": {
+        "type": {
+          "const": "DiceRoll",
+          "description": "Identifies this as a dice roll component"
+        },
+        "diceCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Number of dice to roll"
+        },
+        "dieSides": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 1000,
+          "description": "Number of sides on each die"
+        }
+      },
+      "additionalProperties": false,
+      "examples": [
+        {
+          "type": "DiceRoll",
+          "diceCount": 1,
+          "dieSides": 20
+        },
+        {
+          "type": "DiceRoll",
+          "diceCount": 2,
+          "dieSides": 6
+        }
+      ]
+    },
+    "ModifierComponent": {
+      "type": "object",
+      "required": ["type", "operator", "modifierValue"],
+      "properties": {
+        "type": {
+          "const": "Modifier",
+          "description": "Identifies this as a modifier component"
+        },
+        "operator": {
+          "type": "string",
+          "enum": ["Plus", "Minus"],
+          "description": "Whether to add or subtract"
+        },
+        "modifierValue": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Magnitude of the adjustment"
+        }
+      },
+      "additionalProperties": false,
+      "examples": [
+        {
+          "type": "Modifier",
+          "operator": "Plus",
+          "modifierValue": 5
+        },
+        {
+          "type": "Modifier",
+          "operator": "Minus",
+          "modifierValue": 2
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "originalExpression": "1d20",
+      "diceComponents": [
+        {
+          "type": "DiceRoll",
+          "diceCount": 1,
+          "dieSides": 20
+        }
+      ],
+      "createdAt": "2026-02-06T12:00:00Z"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440001",
+      "originalExpression": "2d6+5",
+      "diceComponents": [
+        {
+          "type": "DiceRoll",
+          "diceCount": 2,
+          "dieSides": 6
+        },
+        {
+          "type": "Modifier",
+          "operator": "Plus",
+          "modifierValue": 5
+        }
+      ],
+      "createdAt": "2026-02-06T12:00:01Z"
+    }
+  ]
+}
